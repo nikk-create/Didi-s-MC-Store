@@ -267,6 +267,7 @@ footer .i{width:18px;height:18px;color:#e3c27d}
 .pfil .pill.on b{opacity:.8}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<script defer src="https://preview-sandbox--6b21df1a3226a4d6145bbcd0.base44.app/api/public-routes/script?k=c2702eb2de014c3399d898"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -512,7 +513,8 @@ const saveCats=l=>set(ref(db,'settings/cats'),Object.fromEntries(l.map((c,i)=>[c
 const keep=()=>{const p=S.pf;p.name=$('#pn').value;p.price=$('#pp').value;p.category=$('#pc').value;p.description=$('#pd').value;p.soldOut=$('#ps').checked;p.top=$('#ptop').checked};
 async function addFiles(fs){const e=$('#pe');for(const f of [...fs].filter(f=>f.type.startsWith('image/'))){if(S.pf.images.length>=10){toast('10 photos maximum par produit','alert');break}S.pf.images.push(await shrink(f,900,.72));S.pf.imgc.push('')}keep();drawPF()}
 /* actions */
-const open=async id=>{const p=S.prods.find(x=>x.id===id);if(!p)return;S.sh={p,i:0,qty:1,size:'',color:'',err:''};drawSheet();$('#sheetOv').classList.add('on');document.body.style.overflow='hidden';await loadFull(p);if(S.sh&&S.sh.p.id===id)drawSheet()};
+const track=(n,d)=>{try{window.pulse&&window.pulse.track(n,d)}catch{}};
+const open=async id=>{const p=S.prods.find(x=>x.id===id);if(!p)return;track('product_view',{product:p.name,value:+p.price});S.sh={p,i:0,qty:1,size:'',color:'',err:''};drawSheet();$('#sheetOv').classList.add('on');document.body.style.overflow='hidden';await loadFull(p);if(S.sh&&S.sh.p.id===id)drawSheet()};
 const closeAll=()=>{$('#cardOv').classList.remove('on');$('#sheetOv').classList.remove('on');$('#loginOv').classList.remove('on');document.body.style.overflow=$('#admin').classList.contains('on')?'hidden':''};
 const step=d=>{const x=S.sh,n=vIdx(x).length;x.i=(x.i+d+n)%n;drawSheet()};
 const A={
@@ -525,12 +527,12 @@ const A={
  size(b){S.sh.size=b.dataset.v;S.sh.err='';drawSheet()},color(b){S.sh.color=S.sh.color===b.dataset.v?'':b.dataset.v;S.sh.i=0;S.sh.err='';drawSheet()},
  'q-'(){S.sh.qty=Math.max(1,S.sh.qty-1);drawSheet()},'q+'(){S.sh.qty=Math.min(20,S.sh.qty+1);drawSheet()},
  add(){const x=S.sh,p=x.p;if((p.sizes||[]).length&&!x.size){x.err='Choisissez une taille.';return drawSheet()}if((p.colors||[]).length&&!x.color){x.err='Choisissez une couleur.';return drawSheet()}
-  const k=[p.id,x.size,x.color].join('|'),e=S.cart.find(c=>c.key===k);e?e.qty+=x.qty:S.cart.push({key:k,pid:p.id,name:p.name,price:+p.price,size:x.size,color:x.color,qty:x.qty});save();closeAll();toast('Ajouté au panier','bag');S.done=null},
+  const k=[p.id,x.size,x.color].join('|'),e=S.cart.find(c=>c.key===k);e?e.qty+=x.qty:S.cart.push({key:k,pid:p.id,name:p.name,price:+p.price,size:x.size,color:x.color,qty:x.qty});track('add_to_cart',{product:p.name,value:+p.price*x.qty});save();closeAll();toast('Ajouté au panier','bag');S.done=null},
  cart(){S.done=null;S.step='cart';loadCard();drawCart();$('#drawer').classList.toggle('on')},
  cq(b){const c=S.cart[+b.dataset.i];c.qty+=+b.dataset.d;if(c.qty<1)S.cart.splice(+b.dataset.i,1);save()},rm(b){S.cart.splice(+b.dataset.i,1);save()},
- step(){S.step='form';drawCart()},back(){S.step='cart';drawCart()},
+ step(){S.step='form';track('checkout_start',{value:cartTotal()});drawCart()},back(){S.step='cart';drawCart()},
  async send(){const f=$('#ordF');if(!f.reportValidity())return;const q=quote(),my=localStorage.getItem('didisCard')||genCode($('#on').value),o={items:S.cart.map(({pid,name,price,qty,size,color})=>({pid,name,price,qty,size,color})),subtotal:q.sub,total:q.total,...(q.A.length?{disc:q.A.map(x=>({l:x.l,a:x.a}))}:{}),...(S.ck.refOk?{refCode:S.ck.ref}:{}),myCode:my,use:{card:q.A.some(x=>x.k==='c'),credit:q.A.some(x=>x.k==='p')},customer:{name:$('#on').value.trim(),phone:$('#op').value.trim(),address:$('#oa').value.trim(),note:$('#oo').value.trim()},status:'new',date:new Date().toISOString()};
-  try{await push(ref(db,'orders'),o);localStorage.setItem('didisCard',my);S.done=o;S.cart=[];S.step='cart';S.ck={ref:'',refOk:false,refMsg:'',useCard:false,useCred:false};save();loadCard()}catch(e){$('#oe').textContent='Envoi impossible. Vérifiez votre connexion et réessayez.'}},
+  try{await push(ref(db,'orders'),o);track('purchase',{product:o.items.map(i=>i.name).join(', ').slice(0,120),value:o.total});localStorage.setItem('didisCard',my);S.done=o;S.cart=[];S.step='cart';S.ck={ref:'',refOk:false,refMsg:'',useCard:false,useCred:false};save();loadCard()}catch(e){$('#oe').textContent='Envoi impossible. Vérifiez votre connexion et réessayez.'}},
  card(){$('#cardOv').classList.add('on');document.body.style.overflow='hidden';$('#mc').value=localStorage.getItem('didisCard')||'';$('#mcOut').innerHTML='';if($('#mc').value)A.mcsee()},
  async mcsee(){const c=$('#mc').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!c)return;try{const x=await get(ref(db,'cards/'+c));if(x.exists()){localStorage.setItem('didisCard',c);S.card={code:c,...x.val()};$('#mcOut').innerHTML=cardHTML(x.val(),c)}else $('#mcOut').innerHTML='<p class="msg bad">'+I('alert')+'Code introuvable. Votre carte est créée après la confirmation de votre première commande.</p>'}catch{$('#mcOut').innerHTML='<p class="msg bad">'+I('alert')+'Consultation impossible pour le moment.</p>'}},
  login(){S.user?enter():$('#loginOv').classList.add('on')},
